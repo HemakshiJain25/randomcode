@@ -1,0 +1,257 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_blobs
+X, y = make_blobs(
+    n_samples=[100, 100],
+    centers=[(1, 1), (5, 5)],
+    cluster_std=[0.5, 1.0],
+    random_state=42,
+    shuffle=True
+)
+extra_points = np.array([[2, 4], [4, 2], [8, 8]])
+X_new = np.vstack((X, extra_points))
+plt.scatter(X[:, 0], X[:, 1], c=y, marker='o', label='Clusters')
+plt.scatter(extra_points[:, 0], extra_points[:, 1],
+            color='red', marker='x', s=100, label='Extra Points')
+plt.xlabel("X-axis")
+plt.ylabel("Y-axis")
+plt.title("Cluster Visualization")
+plt.legend()
+plt.show()
+
+print("Total data points:", len(X_new))
+
+import numpy as np
+import pandas as pd
+from sklearn.preprocessing import MinMaxScaler
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import accuracy_score, precision_score, recall_score
+from sklearn_extra.cluster import KMedoids
+data = {
+    'Age': [22, 25, 47, 52, 46, 35, 23, 37, 28, 33],
+    'Income': [15, 16, 48, 60, 120, 20, 25, 54, 35, 70],
+    'Score': [39, 81, 60, 77, 20, 76, 6, 38, 85, 45],
+    'Class': ['Regular', 'Premium', 'Standard', 'Premium',
+              'VIP', 'Premium', 'Regular', 'Standard',
+              'Premium', 'Standard']
+}
+
+df = pd.DataFrame(data)
+
+X = df[['Age', 'Income', 'Score']].values
+y = df['Class'].values
+T = np.array([30, 50, 50])
+distances = np.linalg.norm(X - T, axis=1)
+
+for i in range(len(X)):
+    print("C" + str(i+1), distances[i])
+idx = np.argsort(distances)[:3]
+
+print("Nearest neighbors:", idx + 1)
+print("Nearest classes:", y[idx])
+prediction = pd.Series(y[idx]).mode()[0]
+print("Predicted class:", prediction)
+scaler = MinMaxScaler()
+X_scaled = scaler.fit_transform(X)
+knn = KNeighborsClassifier(n_neighbors=3)
+knn.fit(X_scaled, y)
+y_pred = knn.predict(X_scaled)
+
+print("Accuracy:", accuracy_score(y, y_pred))
+print("Precision:", precision_score(y, y_pred,
+      average='macro', zero_division=0))
+print("Recall:", recall_score(y, y_pred,
+      average='macro', zero_division=0))
+
+M1 = X[0]  # C1
+M2 = X[3]  # C4
+
+cluster1 = []
+cluster2 = []
+cost = 0
+
+for i in range(len(X)):
+
+    d1 = np.linalg.norm(X[i] - M1)
+    d2 = np.linalg.norm(X[i] - M2)
+
+    if d1 <= d2:
+        cluster1.append(i + 1)
+        cost += d1
+    else:
+        cluster2.append(i + 1)
+        cost += d2
+
+print("Cluster 1:", cluster1)
+print("Cluster 2:", cluster2)
+print("Initial cost:", cost)
+model = KMedoids(
+    n_clusters=2,
+    metric='euclidean',
+    method='pam',
+    init=np.array([M1, M2])
+)
+
+model.fit(X)
+
+print("Cluster labels:", model.labels_)
+print("Final medoids:", model.cluster_centers_)
+print("Medoid customer IDs:", model.medoid_indices_ + 1)
+print("Final cost:", model.inertia_)
+
+import numpy as np
+import matplotlib.pyplot as plt
+import scipy.cluster.hierarchy as sch
+from scipy.spatial.distance import cdist
+from sklearn.cluster import AgglomerativeClustering
+
+# Create dataset
+X = np.array([
+    [2, 2],
+    [3, 2],
+    [8, 2],
+    [9, 2],
+    [2.5, 3],
+    [8.5, 3]
+])
+
+names = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6']
+
+# ==========================================
+# A1: Initial Proximity Matrix
+# ==========================================
+
+D = cdist(X, X, metric='euclidean')
+
+print("Initial Distance Matrix:")
+print(np.round(D, 2))
+
+
+
+def hierarchical(method):
+
+    matrix = D.copy()
+    clusters = names.copy()
+
+    while len(clusters) > 1:
+
+
+        temp = matrix.copy()
+        np.fill_diagonal(temp, np.inf)
+
+
+        i, j = np.unravel_index(np.argmin(temp), temp.shape)
+
+        print("Merge:", clusters[i], clusters[j])
+        print("Merge distance:", round(matrix[i, j], 2))
+
+
+        if method == 'single':
+            new_dist = np.minimum(matrix[i], matrix[j])
+        else:
+            new_dist = np.maximum(matrix[i], matrix[j])
+
+
+        matrix[i, :] = new_dist
+        matrix[:, i] = new_dist
+        clusters[i] = clusters[i] + "+" + clusters[j]
+        clusters.pop(j)
+        matrix = np.delete(matrix, j, axis=0)
+        matrix = np.delete(matrix, j, axis=1)
+
+        np.fill_diagonal(matrix, 0)
+
+        print("Clusters:", clusters)
+        print("Updated Matrix:")
+        print(np.round(matrix, 2))
+
+
+print("\nSingle Linkage:")
+hierarchical('single')
+
+print("\nComplete Linkage:")
+hierarchical('complete')
+
+Z = sch.linkage(X, method='single')
+
+labels = sch.fcluster(Z, t=2.5, criterion='distance')
+
+print("Clusters at threshold 2.5:", labels)
+
+
+for method in ['single', 'complete', 'average']:
+
+    Z = sch.linkage(X, method=method)
+
+    print(method, "Linkage Matrix:")
+    print(Z)
+
+    plt.figure()
+
+    sch.dendrogram(Z, labels=names)
+    plt.axhline(y=2.5, color='red', linestyle='--')
+
+    plt.title(method + " Linkage Dendrogram")
+    plt.xlabel("Data Points")
+    plt.ylabel("Merge Distance")
+    plt.show()
+
+model = AgglomerativeClustering(
+    n_clusters=2,
+    metric='euclidean',
+    linkage='complete'
+)
+
+labels = model.fit_predict(X)
+
+print("Final Cluster Labels:", labels)
+for i in range(len(X)):
+    print(names[i], "Cluster:", labels[i])
+
+# Plot clusters
+plt.scatter(X[:, 0], X[:, 1], c=labels, cmap='viridis')
+for i in range(len(X)):
+    plt.text(X[i, 0], X[i, 1], names[i])
+
+plt.xlabel("X-coordinate")
+plt.ylabel("Y-coordinate")
+plt.title("Agglomerative Hierarchical Clustering")
+plt.show()
